@@ -13,6 +13,7 @@ from media_control import handle_music_command, run_music_command
 from tasks import handle_task_command
 from calendar_manager import handle_calendar_command, start_event_watcher
 from device_control import handle_device_command
+from hotkeys import start_hotkeys
 
 def handle_local_command(user_input: str):
     text = user_input.strip().lower()
@@ -99,6 +100,9 @@ def main():
             "content": SYSTEM_PROMPT
         }
     ]
+
+    ok, message = start_hotkeys()
+    print(message)
 
     def announce_reminder(reminder):
         text = reminder["text"].strip().rstrip(".!?")
