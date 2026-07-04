@@ -5,6 +5,36 @@ import re
 import shutil
 import subprocess
 
+try:
+    from context_manager import remember_folder, remember_file, resolve_location, get_current_folder
+except Exception:
+    def remember_folder(path):
+        pass
+
+    def remember_file(path):
+        pass
+
+    def get_current_folder():
+        return None
+
+    def resolve_location(text=None, default=None):
+        if text is None:
+            return Path(default) if default else Path.home()
+
+        value = str(text).strip().lower()
+        if value in ["here", "there", "this folder", "that folder", "current folder", "current directory"]:
+            return Path(default) if default else Path.home()
+
+        if value in ["home", "home folder"]:
+            return Path.home()
+
+        path = Path(text).expanduser()
+        if path.is_absolute():
+            return path
+
+        base = Path(default) if default else Path.home()
+        return base / path
+
 CURRENT_OS = platform.system().lower()
 HOME = Path.home()
 
@@ -68,105 +98,374 @@ FILE_TYPE_EXTENSIONS = {
 }
 
 FILE_TEMPLATES = {
-    ".py": "#!/usr/bin/env python3\n\ndef main():\n    print(\"Hello, World!\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
-    ".cpp": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello, World!\" << std::endl;\n    return 0;\n}\n",
-    ".c": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n",
-    ".java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, World!\");\n    }\n}\n",
-    ".js": "console.log(\"Hello, World!\");\n",
-    ".ts": "console.log(\"Hello, World!\");\n",
-    ".html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Document</title>\n</head>\n<body>\n\n</body>\n</html>\n",
-    ".css": "* {\n    margin: 0;\n    padding: 0;\n    box-sizing: border-box;\n}\n",
-    ".json": "{\n  \n}\n",
+    ".py": """#!/usr/bin/env python3
+
+def main():
+    print("Hello, World!")
+
+if __name__ == "__main__":
+    main()
+""",
+    ".cpp": """#include <iostream>
+
+int main() {
+    std::cout << "Hello, World!" << std::endl;
+    return 0;
+}
+""",
+    ".c": """#include <stdio.h>
+
+int main() {
+    printf("Hello, World!\\n");
+    return 0;
+}
+""",
+    ".java": """public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, World!");
+    }
+}
+""",
+    ".js": """console.log("Hello, World!");
+""",
+    ".ts": """console.log("Hello, World!");
+""",
+    ".html": """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+
+</body>
+</html>
+""",
+    ".css": """* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+""",
+    ".json": """{
+  
+}
+""",
     ".txt": "",
-    ".md": "# Title\n",
-    ".yaml": "name: example\n",
-    ".yml": "name: example\n",
-    ".xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<root>\n</root>\n",
-    ".sh": "#!/usr/bin/env bash\n\necho \"Hello, World!\"\n",
-    ".go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Hello, World!\")\n}\n",
-    ".rs": "fn main() {\n    println!(\"Hello, World!\");\n}\n",
-    ".php": "<?php\n\necho \"Hello, World!\";\n",
-    ".sql": "CREATE TABLE example (\n    id INTEGER PRIMARY KEY\n);\n",
-    ".csv": "name,value\n",
-    ".dart": "void main() {\n  print('Hello, World!');\n}\n",
-    ".swift": "import Foundation\n\nprint(\"Hello, World!\")\n",
-    ".kt": "fun main() {\n    println(\"Hello, World!\")\n}\n",
-    ".rb": "puts 'Hello, World!'\n",
-    ".pl": "print \"Hello, World!\\n\";\n",
-    ".lua": "print(\"Hello, World!\")\n",
-    ".r": 'print("Hello, World!")\n',
-    ".m": '#import <Foundation/Foundation.h>\n\nint main(int argc, const char * argv[]) {\n    @autoreleasepool {\n        NSLog(@"Hello, World!");\n    }\n    return 0;\n}\n',
-    ".cs": "using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine(\"Hello, World!\");\n    }\n}\n",
+    ".md": """# Title
+""",
+    ".yaml": """name: example
+""",
+    ".yml": """name: example
+""",
+    ".xml": """<?xml version="1.0" encoding="UTF-8"?>
+<root>
+</root>
+""",
+    ".sh": """#!/usr/bin/env bash
+
+echo "Hello, World!"
+""",
+    ".go": """package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Hello, World!")
+}
+""",
+    ".rs": """fn main() {
+    println!("Hello, World!");
+}
+""",
+    ".php": """<?php
+
+echo "Hello, World!";
+""",
+    ".sql": """CREATE TABLE example (
+    id INTEGER PRIMARY KEY
+);
+""",
+    ".csv": """name,value
+""",
+    ".dart": """void main() {
+  print('Hello, World!');
+}
+""",
+    ".swift": """import Foundation
+
+print("Hello, World!")
+""",
+    ".kt": """fun main() {
+    println("Hello, World!")
+}
+""",
+    ".rb": """puts 'Hello, World!'
+""",
+    ".pl": """print "Hello, World!\\n";
+""",
+    ".lua": """print("Hello, World!")
+""",
+    ".r": """print("Hello, World!")
+""",
+    ".m": """#import <Foundation/Foundation.h>
+
+int main(int argc, const char * argv[]) {
+    @autoreleasepool {
+        NSLog(@"Hello, World!");
+    }
+    return 0;
+}
+""",
+    ".cs": """using System;
+
+class Program {
+    static void Main() {
+        Console.WriteLine("Hello, World!");
+    }
+}
+""",
 }
 
 PROJECT_TEMPLATES = {
     "python": {
-        "main.py": "#!/usr/bin/env python3\n\ndef main():\n    print(\"Hello, World!\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+        "main.py": """#!/usr/bin/env python3
+
+def main():
+    print("Hello, World!")
+
+if __name__ == "__main__":
+    main()
+""",
         "README.md": "# Python Project\n",
         "requirements.txt": "",
         ".gitignore": "__pycache__/\n*.pyc\nvenv/\n.env\n",
     },
     "cpp": {
-        "main.cpp": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello, World!\" << std::endl;\n    return 0;\n}\n",
+        "main.cpp": """#include <iostream>
+
+int main() {
+    std::cout << "Hello, World!" << std::endl;
+    return 0;
+}
+""",
         "README.md": "# C++ Project\n",
     },
     "c": {
-        "main.c": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n",
+        "main.c": """#include <stdio.h>
+
+int main() {
+    printf("Hello, World!\\n");
+    return 0;
+}
+""",
         "README.md": "# C Project\n",
     },
     "java": {
-        "Main.java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, World!\");\n    }\n}\n",
+        "Main.java": """public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, World!");
+    }
+}
+""",
         "README.md": "# Java Project\n",
     },
     "javascript": {
-        "index.js": "console.log(\"Hello, World!\");\n",
-        "package.json": '{\n  "name": "javascript-project",\n  "version": "1.0.0",\n  "main": "index.js",\n  "scripts": {\n    "start": "node index.js"\n  }\n}\n',
+        "index.js": """console.log("Hello, World!");
+""",
+        "package.json": """{
+  "name": "javascript-project",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  }
+}
+""",
         "README.md": "# JavaScript Project\n",
     },
     "html": {
-        "index.html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Document</title>\n    <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n\n<script src=\"script.js\"></script>\n</body>\n</html>\n",
-        "style.css": "body {\n    font-family: Arial, sans-serif;\n}\n",
-        "script.js": "console.log(\"Hello, World!\");\n",
+        "index.html": """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<script src="script.js"></script>
+</body>
+</html>
+""",
+        "style.css": """body {
+    font-family: Arial, sans-serif;
+}
+""",
+        "script.js": """console.log("Hello, World!");
+""",
         "README.md": "# HTML Project\n",
     },
     "react": {
-        "package.json": '{\n  "name": "react-project",\n  "version": "0.0.0",\n  "private": true,\n  "scripts": {\n    "dev": "vite",\n    "build": "vite build",\n    "preview": "vite preview"\n  },\n  "dependencies": {\n    "react": "^18.0.0",\n    "react-dom": "^18.0.0"\n  },\n  "devDependencies": {\n    "@vitejs/plugin-react": "^4.0.0",\n    "vite": "^5.0.0"\n  }\n}\n',
-        "index.html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>React App</title>\n</head>\n<body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.jsx\"></script>\n</body>\n</html>\n",
-        "vite.config.js": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\n\nexport default defineConfig({\n  plugins: [react()],\n})\n",
-        "src/main.jsx": "import React from 'react'\nimport ReactDOM from 'react-dom/client'\nimport App from './App.jsx'\n\nReactDOM.createRoot(document.getElementById('root')).render(\n  <React.StrictMode>\n    <App />\n  </React.StrictMode>,\n)\n",
-        "src/App.jsx": "export default function App() {\n  return <h1>Hello, World!</h1>\n}\n",
-        "src/index.css": "body {\n  margin: 0;\n  font-family: Arial, sans-serif;\n}\n",
+        "package.json": """{
+  "name": "react-project",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.0.0",
+    "vite": "^5.0.0"
+  }
+}
+""",
+        "index.html": """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>React App</title>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>
+""",
+        "vite.config.js": """import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+})
+""",
+        "src/main.jsx": """import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.jsx'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)
+""",
+        "src/App.jsx": """export default function App() {
+  return <h1>Hello, World!</h1>
+}
+""",
+        "src/index.css": """body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+}
+""",
         "README.md": "# React Project\n",
         ".gitignore": "node_modules/\ndist/\n.env\n",
     },
     "vue": {
-        "package.json": '{\n  "name": "vue-project",\n  "version": "1.0.0"\n}\n',
-        "index.html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Vue App</title>\n</head>\n<body>\n    <div id=\"app\"></div>\n</body>\n</html>\n",
-        "src/main.js": "import { createApp } from 'vue'\nimport App from './App.vue'\n\ncreateApp(App).mount('#app')\n",
-        "src/App.vue": "<template>\n  <h1>Hello, World!</h1>\n</template>\n",
+        "package.json": """{
+  "name": "vue-project",
+  "version": "1.0.0"
+}
+""",
+        "index.html": """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue App</title>
+</head>
+<body>
+    <div id="app"></div>
+</body>
+</html>
+""",
+        "src/main.js": """import { createApp } from 'vue'
+import App from './App.vue'
+
+createApp(App).mount('#app')
+""",
+        "src/App.vue": """<template>
+  <h1>Hello, World!</h1>
+</template>
+""",
         "README.md": "# Vue Project\n",
     },
     "node": {
-        "index.js": "console.log(\"Hello, World!\");\n",
-        "package.json": '{\n  "name": "node-project",\n  "version": "1.0.0",\n  "main": "index.js",\n  "scripts": {\n    "start": "node index.js"\n  }\n}\n',
+        "index.js": """console.log("Hello, World!");
+""",
+        "package.json": """{
+  "name": "node-project",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  }
+}
+""",
         "README.md": "# Node Project\n",
     },
     "flask": {
-        "app.py": "from flask import Flask\n\napp = Flask(__name__)\n\n@app.route('/')\ndef home():\n    return 'Hello, World!'\n\nif __name__ == '__main__':\n    app.run(debug=True)\n",
+        "app.py": """from flask import Flask
+
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return 'Hello, World!'
+
+if __name__ == '__main__':
+    app.run(debug=True)
+""",
         "requirements.txt": "flask\n",
         "README.md": "# Flask Project\n",
         ".gitignore": "__pycache__/\n*.pyc\nvenv/\n.env\n",
     },
     "fastapi": {
-        "main.py": "from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get('/')\ndef read_root():\n    return {'message': 'Hello, World!'}\n",
+        "main.py": """from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get('/')
+def read_root():
+    return {'message': 'Hello, World!'}
+""",
         "requirements.txt": "fastapi\nuvicorn\n",
         "README.md": "# FastAPI Project\n",
         ".gitignore": "__pycache__/\n*.pyc\nvenv/\n.env\n",
     },
     "nextjs": {
-        "package.json": '{\n  "name": "nextjs-project",\n  "version": "1.0.0",\n  "private": true,\n  "scripts": {\n    "dev": "next dev",\n    "build": "next build",\n    "start": "next start"\n  }\n}\n',
-        "app/page.jsx": "export default function Page() {\n  return <h1>Hello, World!</h1>\n}\n",
-        "app/layout.jsx": "export default function RootLayout({ children }) {\n  return (\n    <html lang=\"en\">\n      <body>{children}</body>\n    </html>\n  )\n}\n",
+        "package.json": """{
+  "name": "nextjs-project",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  }
+}
+""",
+        "app/page.jsx": """export default function Page() {
+  return <h1>Hello, World!</h1>
+}
+""",
+        "app/layout.jsx": """export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}
+""",
         "README.md": "# Next.js Project\n",
     },
 }
@@ -177,6 +476,10 @@ def _normalize(text: str) -> str:
 def _clean_text(value: str) -> str:
     return value.strip().strip('"').strip("'").strip()
 
+def _base_folder():
+    current = get_current_folder()
+    return current if current else HOME
+
 def _resolve_standard_folder(name: str):
     return STANDARD_FOLDERS.get(_normalize(name))
 
@@ -185,11 +488,14 @@ def _resolve_any_path(value: str, default_base: Path | None = None):
     standard = _resolve_standard_folder(value)
     if standard is not None:
         return standard
+
     path = Path(value).expanduser()
     if path.is_absolute():
         return path
+
     if default_base is None:
-        default_base = HOME
+        default_base = _base_folder()
+
     return default_base / path
 
 def _open_path(path: Path):
@@ -206,13 +512,14 @@ def _open_path(path: Path):
 
 def _create_folder(name: str, location: str | None = None):
     folder_name = _clean_text(name)
-    base = HOME if location is None else _resolve_any_path(location, HOME)
-    if not base.is_absolute():
-        base = HOME / base
+    base = resolve_location(location, default=_base_folder()) if location else _base_folder()
+
     target = Path(folder_name).expanduser()
     final_path = target if target.is_absolute() else base / target
+
     try:
         final_path.mkdir(parents=True, exist_ok=True)
+        remember_folder(final_path)
         return True, f"Created folder {final_path.name}."
     except Exception as e:
         return False, f"I couldn't create the folder: {e}"
@@ -220,22 +527,30 @@ def _create_folder(name: str, location: str | None = None):
 def _normalize_file_type(file_type: str | None):
     if not file_type:
         return None
+
     raw = _clean_text(file_type).lower()
+
     if raw.startswith(".") and len(raw) > 1:
         return raw
+
     if raw in FILE_TYPE_EXTENSIONS:
         return FILE_TYPE_EXTENSIONS[raw]
+
     if re.fullmatch(r"[a-z0-9+#._-]+", raw):
         return f".{raw}"
+
     return None
 
 def _add_extension_if_missing(name: str, file_type: str | None):
     name = _clean_text(name)
+
     if "." in Path(name).name:
         return name
+
     ext = _normalize_file_type(file_type)
     if ext:
         return name + ext
+
     return name
 
 def _write_template_file(path: Path, content: str):
@@ -244,11 +559,11 @@ def _write_template_file(path: Path, content: str):
 
 def _create_file(name: str, location: str | None = None, file_type: str | None = None):
     file_name = _add_extension_if_missing(name, file_type)
-    base = HOME if location is None else _resolve_any_path(location, HOME)
-    if not base.is_absolute():
-        base = HOME / base
+    base = resolve_location(location, default=_base_folder()) if location else _base_folder()
+
     target = Path(file_name).expanduser()
     final_path = target if target.is_absolute() else base / target
+
     try:
         ext = final_path.suffix.lower()
         if ext in FILE_TEMPLATES and not final_path.exists():
@@ -256,54 +571,70 @@ def _create_file(name: str, location: str | None = None, file_type: str | None =
         else:
             final_path.parent.mkdir(parents=True, exist_ok=True)
             final_path.touch(exist_ok=True)
+
+        remember_file(final_path)
+        remember_folder(final_path.parent)
         return True, f"Created file {final_path.name}."
     except Exception as e:
         return False, f"I couldn't create the file: {e}"
 
 def _create_project(project_type: str, project_name: str, location: str | None = None):
     kind = _normalize(project_type)
-    base = HOME if location is None else _resolve_any_path(location, HOME)
-    if not base.is_absolute():
-        base = HOME / base
+    base = resolve_location(location, default=_base_folder()) if location else _base_folder()
     project_root = base / _clean_text(project_name)
     template = PROJECT_TEMPLATES.get(kind)
+
     if template is None:
         return False, "I don't know that project type yet."
+
     try:
         for rel_path, content in template.items():
             file_path = project_root / rel_path
             _write_template_file(file_path, content)
+        remember_folder(project_root)
         return True, f"Created {kind} project {project_root.name}."
     except Exception as e:
         return False, f"I couldn't create the project: {e}"
 
 def _rename_path(source_text: str, target_text: str):
-    source = _resolve_any_path(source_text, HOME)
+    source = _resolve_any_path(source_text, _base_folder())
     if not source.is_absolute():
-        source = HOME / source
+        source = _base_folder() / source
+
     if not source.exists():
         return False, f"{source.name} does not exist."
+
     target_text = _clean_text(target_text)
     target_path = Path(target_text).expanduser()
+
     if not target_path.is_absolute():
         target_path = source.with_name(target_text)
+
     try:
         target_path.parent.mkdir(parents=True, exist_ok=True)
         source.rename(target_path)
+        if target_path.is_dir():
+            remember_folder(target_path)
+        else:
+            remember_file(target_path)
+            remember_folder(target_path.parent)
         return True, f"Renamed {source.name} to {target_path.name}."
     except Exception as e:
         return False, f"I couldn't rename it: {e}"
 
 def _move_or_copy(action: str, source_text: str, destination_text: str):
-    source = _resolve_any_path(source_text, HOME)
+    source = _resolve_any_path(source_text, _base_folder())
     if not source.is_absolute():
-        source = HOME / source
+        source = _base_folder() / source
+
     if not source.exists():
         return False, f"{source.name} does not exist."
+
     destination_text = _clean_text(destination_text)
-    destination = _resolve_any_path(destination_text, HOME)
+    destination = _resolve_any_path(destination_text, _base_folder())
     if not destination.is_absolute():
-        destination = HOME / destination
+        destination = _base_folder() / destination
+
     try:
         if destination.exists() and destination.is_dir():
             final_path = destination / source.name
@@ -313,32 +644,50 @@ def _move_or_copy(action: str, source_text: str, destination_text: str):
                 final_path = destination / source.name
             else:
                 final_path = destination
+
         if action == "move":
             final_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(source), str(final_path))
+            if final_path.is_dir():
+                remember_folder(final_path)
+            else:
+                remember_file(final_path)
+                remember_folder(final_path.parent)
             return True, f"Moved {source.name}."
+
         if action == "copy":
             final_path.parent.mkdir(parents=True, exist_ok=True)
             if source.is_dir():
                 shutil.copytree(str(source), str(final_path), dirs_exist_ok=True)
             else:
                 shutil.copy2(str(source), str(final_path))
+            if final_path.is_dir():
+                remember_folder(final_path)
+            else:
+                remember_file(final_path)
+                remember_folder(final_path.parent)
             return True, f"Copied {source.name}."
+
         return False, "Unknown action."
     except Exception as e:
         return False, f"I couldn't {action} it: {e}"
 
 def _delete_path(target_text: str):
     text = _normalize(target_text)
+
     if "confirm" not in text:
         return False, "Say delete confirm followed by the file or folder name."
+
     cleaned = re.sub(r"\bconfirm\b", "", text).strip()
     cleaned = re.sub(r"^(delete|remove)\s+", "", cleaned).strip()
-    target = _resolve_any_path(cleaned, HOME)
+
+    target = _resolve_any_path(cleaned, _base_folder())
     if not target.is_absolute():
-        target = HOME / target
+        target = _base_folder() / target
+
     if not target.exists():
         return False, f"{target.name} does not exist."
+
     try:
         if target.is_dir():
             shutil.rmtree(target)
@@ -351,21 +700,31 @@ def _delete_path(target_text: str):
 def handle_file_command(user_input: str):
     text = _normalize(user_input)
 
-    open_match = re.match(r"^(?:open|show|go to)\s+(?:the\s+)?(.+)$", text)
+    open_match = re.match(r"^(?:open|show|go to|visit)\s+(?:the\s+)?(.+)$", text)
     if open_match:
         target_text = open_match.group(1).strip()
         target = _resolve_standard_folder(target_text)
         if target is not None:
             if not target.exists():
                 return False, f"{target.name} does not exist."
+            remember_folder(target)
             return _open_path(target)
+
         if "folder" in target_text:
             target_text = target_text.replace("folder", "").strip()
-        target_path = _resolve_any_path(target_text, HOME)
+
+        target_path = _resolve_any_path(target_text, _base_folder())
         if not target_path.is_absolute():
-            target_path = HOME / target_path
+            target_path = _base_folder() / target_path
+
         if target_path.exists():
+            if target_path.is_dir():
+                remember_folder(target_path)
+            else:
+                remember_file(target_path)
+                remember_folder(target_path.parent)
             return _open_path(target_path)
+
         return False, "I couldn't find that folder or file."
 
     project_match = re.match(
