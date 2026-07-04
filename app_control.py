@@ -2,11 +2,16 @@ import platform
 import subprocess
 from pathlib import Path
 
+try:
+    from context_manager import remember_app
+except Exception:
+    def remember_app(name):
+        pass
+
 CURRENT_OS = platform.system().lower()
 CURRENT_OS_LABEL = "Zorin OS (Linux)" if CURRENT_OS == "linux" else platform.platform()
 
 HOME_DIR = str(Path.home())
-
 
 def _launch(commands):
     last_error = None
@@ -23,7 +28,6 @@ def _launch(commands):
             last_error = e
 
     return False, last_error
-
 
 def open_app(command: str):
     cmd = command.strip().lower()
@@ -75,6 +79,7 @@ def open_app(command: str):
     success, error = _launch(registry[app_key])
 
     if success:
+        remember_app(app_key)
         pretty_name = "VS Code" if app_key == "vscode" else app_key.title()
         return True, f"Opening {pretty_name}."
 
