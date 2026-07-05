@@ -12,6 +12,7 @@ DEFAULT_STATE = {
     "last_screenshot": None,
     "last_screen_recording": None,
     "last_voice_recording": None,
+    "last_project": None,
 }
 
 def _load_state():
@@ -107,6 +108,27 @@ def resolve_location(text=None, default=None):
 def get_last_folder():
     state = _load_state()
     value = state.get("last_folder")
+    if value:
+        return Path(value)
+    return None
+
+def remember_project(path):
+    state = _load_state()
+    state["last_project"] = str(Path(path).expanduser())
+    state["current_folder"] = str(Path(path).expanduser())
+    state["last_folder"] = str(Path(path).expanduser())
+    _save_state(state)
+
+def get_last_project():
+    state = _load_state()
+    value = state.get("last_project")
+    if value:
+        return Path(value)
+    return None
+
+def get_last_file():
+    state = _load_state()
+    value = state.get("last_file")
     if value:
         return Path(value)
     return None
