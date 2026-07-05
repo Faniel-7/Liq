@@ -6,6 +6,49 @@ import shutil
 import subprocess
 
 try:
+    from context_manager import (
+        remember_folder,
+        remember_file,
+        remember_project,
+        resolve_location,
+        get_current_folder,
+        get_last_folder,
+        get_last_file,
+        get_last_project,
+    )
+except Exception:
+    def remember_folder(path):
+        pass
+
+    def remember_file(path):
+        pass
+
+    def remember_project(path):
+        pass
+
+    def get_current_folder():
+        return None
+
+    def get_last_folder():
+        return None
+
+    def get_last_file():
+        return None
+
+    def get_last_project():
+        return None
+
+    def resolve_location(text=None, default=None):
+        if text is None:
+            return Path(default) if default else Path.home()
+        path = Path(text).expanduser()
+        if path.is_absolute():
+            return path
+        base = Path(default) if default else Path.home()
+        return base / path
+
+
+try:
     from context_manager import remember_folder, remember_file, resolve_location, get_current_folder
 except Exception:
     def remember_folder(path):
@@ -480,11 +523,47 @@ def _base_folder():
     current = get_current_folder()
     return current if current else HOME
 
+def _resolve_reference(text: str):
+    clean = _normalize(text)
+
+    if clean in ["it", "this", "that", "this file", "that file", "the file", "last file", "last one"]:
+        last_file = get_last_file()
+        if last_file:
+            return last_file
+
+    if clean in [
+        "this folder",
+        "that folder",
+        "the folder",
+        "there",
+        "here",
+        "last folder",
+        "last folder or file",
+    ]:
+        current_folder = get_current_folder()
+        if current_folder:
+            return current_folder
+        last_folder = get_last_folder()
+        if last_folder:
+            return last_folder
+
+    if clean in ["last project", "the last project", "project"]:
+        last_project = get_last_project()
+        if last_project:
+            return last_project
+
+    return None
+
 def _resolve_standard_folder(name: str):
     return STANDARD_FOLDERS.get(_normalize(name))
 
 def _resolve_any_path(value: str, default_base: Path | None = None):
     value = _clean_text(value)
+
+    ref = _resolve_reference(value)
+    if ref is not None:
+        return ref
+
     standard = _resolve_standard_folder(value)
     if standard is not None:
         return standard
@@ -591,7 +670,7 @@ def _create_project(project_type: str, project_name: str, location: str | None =
         for rel_path, content in template.items():
             file_path = project_root / rel_path
             _write_template_file(file_path, content)
-        remember_folder(project_root)
+        remember_project(project_root)
         return True, f"Created {kind} project {project_root.name}."
     except Exception as e:
         return False, f"I couldn't create the project: {e}"
@@ -699,6 +778,27 @@ def _delete_path(target_text: str):
 
 def handle_file_command(user_input: str):
     text = _normalize(user_input)
+    if text in [
+        "open the last folder or file",
+        "open last folder or file",
+        "open last file",
+        "open the last file",
+        "open last folder",
+        "open the last folder",
+        "open last project",
+        "open the last project",
+    ]:
+        target = get_last_folder() or get_last_file() or get_last_project()
+        if target is None:
+            return False, "I couldn't find the last folder or file."
+
+        if target.is_dir():
+            remember_folder(target)
+        else:
+            remember_file(target)
+            remember_folder(target.parent)
+
+        return _open_path(target)
 
     open_match = re.match(r"^(?:open|show|go to|visit)\s+(?:the\s+)?(.+)$", text)
     if open_match:
