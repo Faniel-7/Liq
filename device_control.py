@@ -54,14 +54,22 @@ def _short_path(path: Path) -> str:
 def _screenshot_path():
     folder = Path.home() / "Pictures" / "Liq Screenshots"
     folder.mkdir(parents=True, exist_ok=True)
-    name = datetime.now().strftime("shot_%y%m%d-%H%M%S.png")
-    return folder / name
+
+    number = 1
+    while (folder / f"Screenshot {number}.png").exists():
+        number += 1
+
+    return folder / f"Screenshot {number}.png"
 
 def _screen_recording_path():
     folder = Path.home() / "Videos" / "Liq Recordings"
     folder.mkdir(parents=True, exist_ok=True)
-    name = datetime.now().strftime("rec_%y%m%d-%H%M%S.mp4")
-    return folder / name
+
+    number = 1
+    while (folder / f"Recording {number}.mp4").exists():
+        number += 1
+
+    return folder / f"Recording {number}.mp4"
 
 def _voice_folder():
     folder = Path.home() / "Audio" / "Liq Recordings"
