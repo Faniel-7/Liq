@@ -154,10 +154,10 @@ def main():
 
                     device_result = handle_device_command(user_input)
                     if device_result is not None:
-                         success, message = device_result
-                         print(f"\nLiq: {message}\n")
-                         speak(message)
-                         continue
+                        success, message = device_result
+                        print(f"\nLiq: {message}\n")
+                        speak(message)
+                        continue
 
                     volume_result = handle_volume_command(user_input)
                     if volume_result is not None:
@@ -177,13 +177,12 @@ def main():
                         continue
 
                     task_result = handle_task_command(user_input)
-                    
                     if task_result is not None:
-                         success, message = task_result
-                         print(f"\nLiq: {message}\n")
-                         speak(message)
-                         continue
- 
+                        success, message = task_result
+                        print(f"\nLiq: {message}\n")
+                        speak(message)
+                        continue
+
                     reminder_result = handle_reminder_command(user_input)
                     if reminder_result is not None:
                         success, message = reminder_result
@@ -214,10 +213,10 @@ def main():
 
                     calendar_result = handle_calendar_command(user_input)
                     if calendar_result is not None:
-                         success, message = calendar_result
-                         print(f"\nLiq: {message}\n")
-                         speak(message)
-                         continue
+                        success, message = calendar_result
+                        print(f"\nLiq: {message}\n")
+                        speak(message)
+                        continue
 
                     calc_reply = calculate(user_input)
                     if calc_reply:
@@ -263,13 +262,13 @@ def main():
                     if user_input.lower() in ["exit", "quit", "bye"]:
                         print("Goodbye.")
                         return
-                    
+
                     device_result = handle_device_command(user_input)
                     if device_result is not None:
-                         success, message = device_result
-                         print(f"\nLiq: {message}\n")
-                         speak(message)
-                         continue
+                        success, message = device_result
+                        print(f"\nLiq: {message}\n")
+                        speak(message)
+                        continue
 
                     volume_result = handle_volume_command(user_input)
                     if volume_result is not None:
@@ -290,10 +289,10 @@ def main():
 
                     task_result = handle_task_command(user_input)
                     if task_result is not None:
-                         success, message = task_result
-                         print(f"\nLiq: {message}\n")
-                         speak(message)
-                         continue
+                        success, message = task_result
+                        print(f"\nLiq: {message}\n")
+                        speak(message)
+                        continue
 
                     reminder_result = handle_reminder_command(user_input)
                     if reminder_result is not None:
@@ -325,10 +324,10 @@ def main():
 
                     calendar_result = handle_calendar_command(user_input)
                     if calendar_result is not None:
-                         success, message = calendar_result
-                         print(f"\nLiq: {message}\n")
-                         speak(message)
-                         continue
+                        success, message = calendar_result
+                        print(f"\nLiq: {message}\n")
+                        speak(message)
+                        continue
 
                     calc_reply = calculate(user_input)
                     if calc_reply:
