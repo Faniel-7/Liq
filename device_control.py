@@ -10,6 +10,7 @@ import subprocess
 import threading
 import time
 import wave
+from context_manager import remember_screenshot, remember_screen_recording, remember_voice_recording
 
 try:
     import psutil
@@ -290,6 +291,8 @@ def _screenshot_message(path):
 def _take_screenshot():
     path = _screenshot_path()
 
+    remember_screenshot(path)
+
     if pyautogui is not None:
         try:
             image = pyautogui.screenshot()
@@ -469,8 +472,10 @@ def _start_screen_recording(duration_seconds=None):
 
 def stop_screen_recording():
     path = _ensure_screen_recording_stopped()
+
     if path is None:
         return False, "No screen recording is running."
+    remember_screen_recording(path)
     return True, f"Recording saved: {_short_path(path)}"
 
 def _finalize_voice_file(temp_path: Path, final_path: Path):
@@ -589,6 +594,8 @@ def stop_voice_recording():
         return True, "Voice recording saved."
 
     ok, saved_path, note = _finalize_voice_file(temp_path, final_path)
+    
+    remember_voice_recording(saved_path)
     if not ok:
         return False, note
 
