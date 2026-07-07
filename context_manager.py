@@ -13,6 +13,8 @@ DEFAULT_STATE = {
     "last_screen_recording": None,
     "last_voice_recording": None,
     "last_project": None,
+    "last_event": None,
+    "last_task": None,
 }
 
 def _load_state():
