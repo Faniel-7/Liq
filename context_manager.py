@@ -78,6 +78,11 @@ def remember_voice_recording(path):
     state["last_voice_recording"] = str(Path(path).expanduser())
     _save_state(state)
 
+def remember_task(text):
+    state = _load_state()
+    state["last_task"] = str(text).strip()
+    _save_state(state)
+
 def resolve_location(text=None, default=None):
     state = _load_state()
     current_folder = state.get("current_folder")
