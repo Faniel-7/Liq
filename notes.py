@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import re
+from context_manager import remember_note
 
 NOTES_FILE = Path.home() / ".liq_notes.json"
 
@@ -23,6 +24,8 @@ def add_note(text: str):
     notes = _load_notes()
     notes.append(text)
     _save_notes(notes)
+
+    remember_note(text)
     return True, "Note saved."
 
 def list_notes():
