@@ -4,6 +4,7 @@ import json
 import re
 import threading
 import time
+from context_manager import remember_event
 
 EVENTS_FILE = Path.home() / ".liq_events.json"
 
@@ -222,6 +223,8 @@ def add_event(title: str, due_at: datetime):
     }
     events.append(item)
     _save_events(events)
+
+    remember_event(title)
     return True, f"Event saved for {_fmt(due_at)}."
 
 def _active_events(events):
