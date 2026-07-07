@@ -2,6 +2,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 import json
 import re
+from context_manager import remember_task
 
 TASKS_FILE = Path.home() / ".liq_tasks.json"
 
@@ -165,6 +166,8 @@ def add_task(text: str, due_at: datetime | None = None, priority: str = "medium"
     }
     tasks.append(item)
     _save_tasks(tasks)
+
+    remember_task(item["text"])
 
     if due_at:
         return True, f"Task added for {_fmt(due_at)}."
