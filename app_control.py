@@ -1,12 +1,8 @@
 import platform
 import subprocess
 from pathlib import Path
+from context_manager import remember_app
 
-try:
-    from context_manager import remember_app
-except Exception:
-    def remember_app(name):
-        pass
 
 CURRENT_OS = platform.system().lower()
 CURRENT_OS_LABEL = "Zorin OS (Linux)" if CURRENT_OS == "linux" else platform.platform()
