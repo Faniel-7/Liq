@@ -41,28 +41,6 @@ except Exception:
     def resolve_location(text=None, default=None):
         if text is None:
             return Path(default) if default else Path.home()
-        path = Path(text).expanduser()
-        if path.is_absolute():
-            return path
-        base = Path(default) if default else Path.home()
-        return base / path
-
-
-try:
-    from context_manager import remember_folder, remember_file, resolve_location, get_current_folder
-except Exception:
-    def remember_folder(path):
-        pass
-
-    def remember_file(path):
-        pass
-
-    def get_current_folder():
-        return None
-
-    def resolve_location(text=None, default=None):
-        if text is None:
-            return Path(default) if default else Path.home()
 
         value = str(text).strip().lower()
         if value in ["here", "there", "this folder", "that folder", "current folder", "current directory"]:
@@ -523,6 +501,9 @@ def _base_folder():
     current = get_current_folder()
     return current if current else HOME
 
+def _resolve_standard_folder(name: str):
+    return STANDARD_FOLDERS.get(_normalize(name))
+
 def _resolve_reference(text: str):
     clean = _normalize(text)
 
@@ -553,9 +534,6 @@ def _resolve_reference(text: str):
             return last_project
 
     return None
-
-def _resolve_standard_folder(name: str):
-    return STANDARD_FOLDERS.get(_normalize(name))
 
 def _resolve_any_path(value: str, default_base: Path | None = None):
     value = _clean_text(value)
@@ -670,6 +648,7 @@ def _create_project(project_type: str, project_name: str, location: str | None =
         for rel_path, content in template.items():
             file_path = project_root / rel_path
             _write_template_file(file_path, content)
+
         remember_project(project_root)
         return True, f"Created {kind} project {project_root.name}."
     except Exception as e:
@@ -692,11 +671,13 @@ def _rename_path(source_text: str, target_text: str):
     try:
         target_path.parent.mkdir(parents=True, exist_ok=True)
         source.rename(target_path)
+
         if target_path.is_dir():
             remember_folder(target_path)
         else:
             remember_file(target_path)
             remember_folder(target_path.parent)
+
         return True, f"Renamed {source.name} to {target_path.name}."
     except Exception as e:
         return False, f"I couldn't rename it: {e}"
@@ -727,27 +708,22 @@ def _move_or_copy(action: str, source_text: str, destination_text: str):
         if action == "move":
             final_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(source), str(final_path))
-            if final_path.is_dir():
-                remember_folder(final_path)
-            else:
-                remember_file(final_path)
-                remember_folder(final_path.parent)
-            return True, f"Moved {source.name}."
-
-        if action == "copy":
+        elif action == "copy":
             final_path.parent.mkdir(parents=True, exist_ok=True)
             if source.is_dir():
                 shutil.copytree(str(source), str(final_path), dirs_exist_ok=True)
             else:
                 shutil.copy2(str(source), str(final_path))
-            if final_path.is_dir():
-                remember_folder(final_path)
-            else:
-                remember_file(final_path)
-                remember_folder(final_path.parent)
-            return True, f"Copied {source.name}."
+        else:
+            return False, "Unknown action."
 
-        return False, "Unknown action."
+        if final_path.is_dir():
+            remember_folder(final_path)
+        else:
+            remember_file(final_path)
+            remember_folder(final_path.parent)
+
+        return True, f"{'Moved' if action == 'move' else 'Copied'} {source.name}."
     except Exception as e:
         return False, f"I couldn't {action} it: {e}"
 
@@ -778,6 +754,7 @@ def _delete_path(target_text: str):
 
 def handle_file_command(user_input: str):
     text = _normalize(user_input)
+
     if text in [
         "open the last folder or file",
         "open last folder or file",
@@ -870,6 +847,6 @@ def handle_file_command(user_input: str):
 
     delete_match = re.match(r"^(?:delete|remove)\s+(.+)$", text)
     if delete_match:
-        return _delete_path(delete_match.group(0))
+        return _delete_path(delete_match.group(1))
 
     return None
