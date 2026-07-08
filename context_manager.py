@@ -15,6 +15,7 @@ DEFAULT_STATE = {
     "last_project": None,
     "last_event": None,
     "last_task": None,
+    "last_note": None,
 }
 
 def _load_state():
@@ -63,6 +64,16 @@ def remember_app(name: str):
 def remember_file(path):
     state = _load_state()
     state["last_file"] = str(Path(path).expanduser())
+    _save_state(state)
+
+def remember_note(text):
+    state = _load_state()
+    state["last_note"] = str(text).strip()
+    _save_state(state)
+
+def remember_event(title):
+    state = _load_state()
+    state["last_event"] = str(title).strip()
     _save_state(state)
 
 def remember_screenshot(path):
