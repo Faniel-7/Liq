@@ -150,3 +150,18 @@ def get_last_file():
     if value:
         return Path(value)
     return None
+
+def get_last_note():
+    state = _load_state()
+    value = state.get("last_note")
+    return value if value else None
+
+def get_last_task():
+    state = _load_state()
+    value = state.get("last_task")
+    return value if value else None
+
+def get_last_event():
+    state = _load_state()
+    value = state.get("last_event")
+    return value if value else None
