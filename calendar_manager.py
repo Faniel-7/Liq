@@ -4,7 +4,14 @@ import json
 import re
 import threading
 import time
-from context_manager import remember_event
+
+try:
+    from context_manager import remember_event, get_last_event
+except Exception:
+    def remember_event(title):
+        pass
+    def get_last_event():
+        return None
 
 EVENTS_FILE = Path.home() / ".liq_events.json"
 
@@ -362,6 +369,12 @@ def add_event_from_text(user_input: str):
 
 def handle_calendar_command(user_input: str):
     text = _normalize(user_input)
+
+    if text in ["show last event", "open last event", "what was my last event"]:
+        last_event = get_last_event()
+        if last_event:
+            return True, f"Your last event was: {last_event}"
+        return False, "I couldn't find a last event."
 
     if text in ["show events", "list events", "my events", "calendar", "show calendar"]:
         return list_events()

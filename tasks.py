@@ -2,7 +2,14 @@ from pathlib import Path
 from datetime import datetime, timedelta
 import json
 import re
-from context_manager import remember_task
+
+try:
+    from context_manager import remember_task, get_last_task
+except Exception:
+    def remember_task(text):
+        pass
+    def get_last_task():
+        return None
 
 TASKS_FILE = Path.home() / ".liq_tasks.json"
 
@@ -307,6 +314,25 @@ def add_task_from_text(user_input: str):
 
 def handle_task_command(user_input: str):
     text = _normalize(user_input)
+
+    if text in ["show last task", "open last task", "what was my last task"]:
+        last_task = get_last_task()
+        if last_task:
+            return True, f"Your last task was: {last_task}"
+        return False, "I couldn't find a last task."
+    
+    if text in ["complete last task", "mark last task done"]:
+        last_task = get_last_task()
+        if last_task is None:
+            return False, "I couldn't find a last task."
+        tasks = _load_tasks()
+        for item in tasks:
+            if item.get("text") == last_task and not item.get("done"):
+                item["done"] = True
+                item["completed_at"] = datetime.now().isoformat()
+                _save_tasks(tasks)
+                return True, f"Marked your last task as done: {last_task}"
+        return False, "I couldn't mark the last task as done."
 
     if text in ["show tasks", "list tasks", "my tasks", "tasks"]:
         return list_tasks()

@@ -10,7 +10,16 @@ import subprocess
 import threading
 import time
 import wave
-from context_manager import remember_screenshot, remember_screen_recording, remember_voice_recording
+
+try:
+    from context_manager import remember_screenshot, remember_screen_recording, remember_voice_recording
+except Exception:
+    def remember_screenshot(path):
+        pass
+    def remember_screen_recording(path):
+        pass
+    def remember_voice_recording(path):
+        pass
 
 try:
     import psutil

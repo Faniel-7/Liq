@@ -1,7 +1,14 @@
 from pathlib import Path
 import json
 import re
-from context_manager import remember_note
+
+try:
+    from context_manager import remember_note, get_last_note
+except Exception:
+    def remember_note(text):
+        pass
+    def get_last_note():
+        return None
 
 NOTES_FILE = Path.home() / ".liq_notes.json"
 
@@ -50,6 +57,13 @@ def handle_note_command(user_input: str):
     text = user_input.strip().lower()
 
     add_match = re.match(r"^(?:take a note|note|remember that|remember)\s+(.+)$", text)
+    
+    if text in ["show last note", "open last note", "view last note", "what was my last note"]:
+        last_note = get_last_note()
+        if last_note:
+            return True, f"Your last note was: {last_note}"
+        return False, "I couldn't find a last note."
+    
     if add_match:
         original = user_input.strip()
         cleaned = re.sub(r"^(take a note|note|remember that|remember)\s+", "", original, flags=re.I).strip()

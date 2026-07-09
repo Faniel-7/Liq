@@ -1,7 +1,12 @@
 import platform
 import subprocess
 from pathlib import Path
-from context_manager import remember_app
+
+try:
+    from context_manager import remember_app
+except Exception:
+    def remember_app(name):
+        pass
 
 
 CURRENT_OS = platform.system().lower()
