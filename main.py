@@ -14,6 +14,8 @@ from tasks import handle_task_command
 from calendar_manager import handle_calendar_command, start_event_watcher
 from device_control import handle_device_command
 from hotkeys import start_hotkeys
+from personal_memory import handle_memory_command
+
 
 def handle_local_command(user_input: str):
     text = user_input.strip().lower()
@@ -39,10 +41,15 @@ def handle_local_command(user_input: str):
     if "open terminal" in text or "launch terminal" in text:
         return open_app("terminal")
 
-    if "open telegram" in text or "launch telegram" in text or text == "telegram":
+    if (
+        "open telegram" in text
+        or "launch telegram" in text
+        or text == "telegram"
+    ):
         return open_app("telegram")
 
     return None
+
 
 def process_music_command(user_input: str):
     music_result = handle_music_command(user_input)
@@ -50,18 +57,28 @@ def process_music_command(user_input: str):
     if music_result is None:
         return False
 
-    needs_player = music_result.get("ask_player", music_result.get("needs_player", False))
+    needs_player = music_result.get(
+        "ask_player",
+        music_result.get("needs_player", False)
+    )
 
     if needs_player:
-        players = music_result.get("players", music_result.get("available_players", []))
+        players = music_result.get(
+            "players",
+            music_result.get("available_players", [])
+        )
 
         if players:
             print("\nWhich player should I use?")
+
             for i, player in enumerate(players, start=1):
                 print(f"{i}. {player}")
+
             print()
 
-            choice = input("Choose a player name or number: ").strip().lower()
+            choice = input(
+                "Choose a player name or number: "
+            ).strip().lower()
 
             if choice in ["back", "cancel", "exit", "quit", "bye"]:
                 return True
@@ -70,18 +87,26 @@ def process_music_command(user_input: str):
 
             if choice.isdigit():
                 index = int(choice) - 1
+
                 if 0 <= index < len(players):
                     selected_player = players[index]
             else:
                 selected_player = choice
 
             if not selected_player:
-                print("\nLiq: I could not understand the player choice.\n")
+                print(
+                    "\nLiq: I could not understand the player choice.\n"
+                )
                 return True
 
-            success, message = run_music_command(music_result["action"], selected_player)
+            success, message = run_music_command(
+                music_result["action"],
+                selected_player
+            )
         else:
-            print("\nLiq: I could not find any active players right now.\n")
+            print(
+                "\nLiq: I could not find any active players right now.\n"
+            )
             return True
     else:
         success, message = run_music_command(
@@ -91,7 +116,23 @@ def process_music_command(user_input: str):
 
     print(f"\nLiq: {message}\n")
     speak(message)
+
     return True
+
+
+def process_memory_command(user_input: str):
+    memory_result = handle_memory_command(user_input)
+
+    if memory_result is None:
+        return False
+
+    success, message = memory_result
+
+    print(f"\nLiq: {message}\n")
+    speak(message)
+
+    return True
+
 
 def main():
     messages = [
@@ -106,14 +147,18 @@ def main():
 
     def announce_reminder(reminder):
         text = reminder["text"].strip().rstrip(".!?")
+
         if text.lower().startswith("to "):
             text = text[3:].strip()
+
         message = f"Hey, time to {text}."
+
         print(f"\nLiq: {message}\n")
         speak(message)
 
     def announce_event(event):
         message = f"Hey, it is time for {event['title']}."
+
         print(f"\nLiq: {message}\n")
         speak(message)
 
@@ -152,7 +197,11 @@ def main():
                     if not user_input:
                         continue
 
+                    if process_memory_command(user_input):
+                        continue
+
                     device_result = handle_device_command(user_input)
+
                     if device_result is not None:
                         success, message = device_result
                         print(f"\nLiq: {message}\n")
@@ -160,6 +209,7 @@ def main():
                         continue
 
                     volume_result = handle_volume_command(user_input)
+
                     if volume_result is not None:
                         success, message = volume_result
                         print(f"\nLiq: {message}\n")
@@ -170,6 +220,7 @@ def main():
                         continue
 
                     note_result = handle_note_command(user_input)
+
                     if note_result is not None:
                         success, message = note_result
                         print(f"\nLiq: {message}\n")
@@ -177,6 +228,7 @@ def main():
                         continue
 
                     task_result = handle_task_command(user_input)
+
                     if task_result is not None:
                         success, message = task_result
                         print(f"\nLiq: {message}\n")
@@ -184,6 +236,7 @@ def main():
                         continue
 
                     reminder_result = handle_reminder_command(user_input)
+
                     if reminder_result is not None:
                         success, message = reminder_result
                         print(f"\nLiq: {message}\n")
@@ -191,6 +244,7 @@ def main():
                         continue
 
                     web_result = handle_web_command(user_input)
+
                     if web_result is not None:
                         success, message = web_result
                         print(f"\nLiq: {message}\n")
@@ -198,6 +252,7 @@ def main():
                         continue
 
                     file_result = handle_file_command(user_input)
+
                     if file_result is not None:
                         success, message = file_result
                         print(f"\nLiq: {message}\n")
@@ -205,6 +260,7 @@ def main():
                         continue
 
                     local_result = handle_local_command(user_input)
+
                     if local_result is not None:
                         success, message = local_result
                         print(f"\nLiq: {message}\n")
@@ -212,6 +268,7 @@ def main():
                         continue
 
                     calendar_result = handle_calendar_command(user_input)
+
                     if calendar_result is not None:
                         success, message = calendar_result
                         print(f"\nLiq: {message}\n")
@@ -219,12 +276,14 @@ def main():
                         continue
 
                     calc_reply = calculate(user_input)
+
                     if calc_reply:
                         print(f"\nLiq: {calc_reply}\n")
                         speak(calc_reply)
                         continue
 
                     system_reply = handle_system_question(user_input)
+
                     if system_reply:
                         print(f"\nLiq: {system_reply}\n")
                         speak(system_reply)
@@ -232,9 +291,12 @@ def main():
 
                     try:
                         print("\nLiq is thinking...\n")
+
                         reply = get_reply(messages, user_input)
+
                         print(f"Liq: {reply}\n")
                         speak(reply)
+
                     except Exception as e:
                         print(f"\nLiq Error: {e}\n")
 
@@ -242,10 +304,15 @@ def main():
                 print("\nManual voice mode started.")
                 print("Press Enter to start recording.")
                 print("Press Enter again to stop recording.")
-                print("Type 'exit', 'quit', or 'bye' at the start prompt to stop.\n")
+                print(
+                    "Type 'exit', 'quit', or 'bye' "
+                    "at the start prompt to stop.\n"
+                )
 
                 while True:
-                    start = input("Press Enter to start recording...").strip()
+                    start = input(
+                        "Press Enter to start recording..."
+                    ).strip()
 
                     if start.lower() in ["exit", "quit", "bye"]:
                         print("Goodbye.")
@@ -254,7 +321,9 @@ def main():
                     user_input = listen()
 
                     if not user_input:
-                        print("I could not hear anything clearly.\n")
+                        print(
+                            "I could not hear anything clearly.\n"
+                        )
                         continue
 
                     print(f"\nYou: {user_input}\n")
@@ -263,7 +332,11 @@ def main():
                         print("Goodbye.")
                         return
 
+                    if process_memory_command(user_input):
+                        continue
+
                     device_result = handle_device_command(user_input)
+
                     if device_result is not None:
                         success, message = device_result
                         print(f"\nLiq: {message}\n")
@@ -271,6 +344,7 @@ def main():
                         continue
 
                     volume_result = handle_volume_command(user_input)
+
                     if volume_result is not None:
                         success, message = volume_result
                         print(f"\nLiq: {message}\n")
@@ -281,6 +355,7 @@ def main():
                         continue
 
                     note_result = handle_note_command(user_input)
+
                     if note_result is not None:
                         success, message = note_result
                         print(f"\nLiq: {message}\n")
@@ -288,6 +363,7 @@ def main():
                         continue
 
                     task_result = handle_task_command(user_input)
+
                     if task_result is not None:
                         success, message = task_result
                         print(f"\nLiq: {message}\n")
@@ -295,6 +371,7 @@ def main():
                         continue
 
                     reminder_result = handle_reminder_command(user_input)
+
                     if reminder_result is not None:
                         success, message = reminder_result
                         print(f"\nLiq: {message}\n")
@@ -302,6 +379,7 @@ def main():
                         continue
 
                     web_result = handle_web_command(user_input)
+
                     if web_result is not None:
                         success, message = web_result
                         print(f"\nLiq: {message}\n")
@@ -309,6 +387,7 @@ def main():
                         continue
 
                     file_result = handle_file_command(user_input)
+
                     if file_result is not None:
                         success, message = file_result
                         print(f"\nLiq: {message}\n")
@@ -316,6 +395,7 @@ def main():
                         continue
 
                     local_result = handle_local_command(user_input)
+
                     if local_result is not None:
                         success, message = local_result
                         print(f"\nLiq: {message}\n")
@@ -323,6 +403,7 @@ def main():
                         continue
 
                     calendar_result = handle_calendar_command(user_input)
+
                     if calendar_result is not None:
                         success, message = calendar_result
                         print(f"\nLiq: {message}\n")
@@ -330,12 +411,14 @@ def main():
                         continue
 
                     calc_reply = calculate(user_input)
+
                     if calc_reply:
                         print(f"\nLiq: {calc_reply}\n")
                         speak(calc_reply)
                         continue
 
                     system_reply = handle_system_question(user_input)
+
                     if system_reply:
                         print(f"\nLiq: {system_reply}\n")
                         speak(system_reply)
@@ -343,9 +426,12 @@ def main():
 
                     try:
                         print("Liq is thinking...\n")
+
                         reply = get_reply(messages, user_input)
+
                         print(f"Liq: {reply}\n")
                         speak(reply)
+
                     except Exception as e:
                         print(f"\nVoice Error: {e}\n")
 
@@ -359,9 +445,11 @@ def main():
         except KeyboardInterrupt:
             print("\nGoodbye.")
             return
+
         except EOFError:
             print("\nGoodbye.")
             return
+
 
 if __name__ == "__main__":
     main()
