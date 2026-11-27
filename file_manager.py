@@ -752,8 +752,161 @@ def _delete_path(target_text: str):
     except Exception as e:
         return False, f"I couldn't delete it: {e}"
 
+SEARCH_FILE_TYPES = {
+    "python": {".py"}, "py": {".py"},
+    "cpp": {".cpp", ".cc", ".cxx", ".hpp", ".h"}, "c++": {".cpp", ".cc", ".cxx", ".hpp", ".h"},
+    "c": {".c", ".h"}, "java": {".java"},
+    "javascript": {".js", ".jsx", ".mjs", ".cjs"}, "js": {".js", ".jsx", ".mjs", ".cjs"},
+    "typescript": {".ts", ".tsx"}, "ts": {".ts", ".tsx"},
+    "html": {".html", ".htm"}, "css": {".css"}, "json": {".json"},
+    "txt": {".txt"}, "text": {".txt"}, "markdown": {".md", ".markdown"}, "md": {".md", ".markdown"},
+    "yaml": {".yaml", ".yml"}, "yml": {".yaml", ".yml"}, "xml": {".xml"},
+    "shell": {".sh", ".bash"}, "sh": {".sh", ".bash"}, "bash": {".sh", ".bash"},
+    "go": {".go"}, "rust": {".rs"}, "rs": {".rs"}, "php": {".php"}, "sql": {".sql"}, "csv": {".csv"},
+    "dart": {".dart"}, "swift": {".swift"}, "kotlin": {".kt"}, "kt": {".kt"},
+    "ruby": {".rb"}, "rb": {".rb"}, "perl": {".pl"}, "pl": {".pl"}, "lua": {".lua"},
+    "r": {".r"}, "matlab": {".m"}, "objective-c": {".m", ".mm"}, "objc": {".m", ".mm"},
+    "csharp": {".cs"}, "c#": {".cs"}, "cs": {".cs"},
+    "pdf": {".pdf"}, "image": {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".tif", ".tiff"},
+    "video": {".mp4", ".mkv", ".avi", ".mov", ".webm", ".mpeg", ".mpg"},
+    "audio": {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac"},
+    "document": {".pdf", ".doc", ".docx", ".odt", ".rtf", ".txt", ".md"},
+    "zip": {".zip"}, "archive": {".zip", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar"},
+}
+
+
+def _smart_search_files(
+    query: str,
+    search_location: str | None = None,
+    file_type: str | None = None,
+    limit: int = 30,
+):
+    """Read-only recursive filename search with optional extension/category filter."""
+    query = _clean_text(query)
+    if not query and not file_type:
+        return False, "Tell me a filename to search for, or specify a file type."
+
+    root = _resolve_any_path(search_location, _base_folder()) if search_location else _base_folder()
+    root = Path(root).expanduser()
+    if not root.exists() or not root.is_dir():
+        return False, f"I couldn't access the search folder: {root}"
+
+    normalized_type = _normalize(file_type) if file_type else None
+    extensions = SEARCH_FILE_TYPES.get(normalized_type) if normalized_type else None
+    if file_type and extensions is None:
+        extension = _normalize_file_type(file_type)
+        extensions = {extension} if extension else None
+
+    query_words = [word for word in _normalize(query).split() if word not in {"file", "files", "my", "the", "a", "an", "named", "name", "called"}]
+    query_text = " ".join(query_words).strip()
+
+    results = []
+    scanned = 0
+    max_scan = 100000
+    limit = max(1, min(int(limit), 100))
+
+    try:
+        for path in root.rglob("*"):
+            if scanned >= max_scan:
+                break
+            try:
+                relative_parts = path.relative_to(root).parts
+                if any(part.startswith(".") for part in relative_parts):
+                    continue
+                if not path.is_file():
+                    continue
+            except (PermissionError, OSError, ValueError):
+                continue
+
+            scanned += 1
+            if extensions and path.suffix.lower() not in extensions:
+                continue
+
+            filename = _normalize(path.name)
+            if query_text and query_text not in filename and not all(word in filename for word in query_words):
+                continue
+
+            results.append(path)
+            if len(results) >= limit:
+                break
+    except (PermissionError, OSError):
+        pass
+
+
+    if not results:
+        description = f" matching '{query}'" if query else ""
+        if extensions:
+            type_label = normalized_type or file_type
+            description += f" among {type_label} files"
+        return True, f"I couldn't find any files{description} in {root}."
+
+    lines = [f"I found {len(results)} file(s) in {root}:"]
+    for index, path in enumerate(results, start=1):
+        try:
+            display_path = path.relative_to(root)
+        except ValueError:
+            display_path = path
+        lines.append(f"{index}. {display_path}")
+
+    if len(results) >= limit:
+        lines.append(f"(Showing up to {limit} results.)")
+    if scanned >= max_scan:
+        lines.append("(Search scan limit reached.)")
+    return True, "\n".join(lines)
+
+
+
+def _parse_smart_search_command(user_input: str):
+    """Parse search intent into (filename query, location, file type)."""
+    text = _normalize(user_input)
+    if not re.match(r"^(?:find|search|look for|locate)\b", text):
+        return None
+    text = re.sub(r"^(?:find|search|look for|locate)\s+", "", text).strip()
+
+    location = None
+    location_match = re.search(
+        r"\s+(?:in|inside|within|under)\s+(downloads|documents|desktop|home(?: folder)?|pictures|music|videos|current folder|this folder|here|my project|project|last project)$",
+        text,
+    )
+    if location_match:
+        location = location_match.group(1).strip()
+        if location == "my project":
+            location = "project"
+        text = text[:location_match.start()].strip()
+
+    type_pattern = r"\b(pdfs?|images?|photos?|videos?|audios?|documents?|archives?|zip|python|py|cpp|c\+\+|c|java|javascript|js|typescript|ts|html|css|json|txt|text|markdown|md|yaml|yml|xml|shell|sh|bash|go|rust|rs|php|sql|csv|dart|swift|kotlin|kt|ruby|rb|perl|pl|lua|r|matlab|objective-c|objc|csharp|c#|cs)\b"
+    type_match = re.search(type_pattern, text)
+    file_type = None
+    if type_match:
+        raw_type = type_match.group(1)
+        type_aliases = {
+            "pdfs": "pdf", "images": "image", "photos": "image", "videos": "video", "audios": "audio",
+            "documents": "document", "archives": "archive",
+        }
+        file_type = type_aliases.get(raw_type, raw_type)
+        text = text[:type_match.start()] + " " + text[type_match.end():]
+
+    text = re.sub(r"\b(my|the|a|an|file|files|document|documents|named|name|called)\b", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text, location, file_type
+
+
+
 def handle_file_command(user_input: str):
     text = _normalize(user_input)
+
+    search_request = _parse_smart_search_command(user_input)
+
+    if search_request is not None:
+        query, location, file_type = search_request
+        search_root = _resolve_standard_folder(location) if location else None
+
+        return _smart_search_files(
+            query=query,
+            search_location=str(search_root) if search_root else location,
+            file_type=file_type,
+        )
+
 
     if text in [
         "open the last folder or file",
