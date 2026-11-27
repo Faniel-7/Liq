@@ -1,7 +1,9 @@
 from chat import SYSTEM_PROMPT, get_reply
+from coding_assistant import get_coding_reply, CODING_SYSTEM_PROMPT
 from voice import listen
 from speak import speak
 from app_control import open_app, CURRENT_OS_LABEL
+from automation_engine import handle_automation_command
 from system_info import handle_system_question
 from calculator import calculate
 from volume_control import handle_volume_command
@@ -16,6 +18,53 @@ from device_control import handle_device_command
 from hotkeys import start_hotkeys
 from personal_memory import handle_memory_command
 
+
+
+def is_coding_request(user_input: str):
+    text = user_input.strip().lower()
+
+    coding_triggers = [
+        "coding mode:",
+        "code:",
+        "debug:",
+        "debug this",
+        "debug my code",
+        "fix this code",
+        "fix my code",
+        "explain this code",
+        "explain my code",
+        "review this code",
+        "review my code",
+        "write code",
+        "write a program",
+        "write a script",
+        "generate code",
+        "programming help",
+        "coding help",
+        "programming question",
+        "code review",
+        "refactor this code",
+        "refactor my code",
+        "python code",
+        "javascript code",
+        "typescript code",
+        "java code",
+        "c++ code",
+        "c code",
+        "html code",
+        "css code",
+        "react code",
+        "sql query",
+        "traceback",
+        "syntaxerror",
+        "typeerror",
+        "importerror",
+        "modulenotfounderror",
+        "attributeerror",
+        "indentationerror"
+    ]
+
+    return any(trigger in text for trigger in coding_triggers)
 
 def handle_local_command(user_input: str):
     text = user_input.strip().lower()
@@ -142,6 +191,13 @@ def main():
         }
     ]
 
+    coding_messages = [
+        {
+            "role": "system",
+            "content": CODING_SYSTEM_PROMPT
+        }
+    ]
+
     ok, message = start_hotkeys()
     print(message)
 
@@ -197,6 +253,13 @@ def main():
                     if not user_input:
                         continue
 
+                        automation_result = handle_automation_command(user_input)
+
+                    if automation_result is not None:
+                         success, message = automation_result
+                         print(f"\nLiq: {message}\n")
+                         speak(message)
+                         continue
                     if process_memory_command(user_input):
                         continue
 
@@ -292,7 +355,16 @@ def main():
                     try:
                         print("\nLiq is thinking...\n")
 
-                        reply = get_reply(messages, user_input)
+                        if is_coding_request(user_input):
+                            reply = get_coding_reply(
+                                coding_messages,
+                                user_input
+                            )
+                        else:
+                            reply = get_reply(
+                                messages,
+                                user_input
+                            )
 
                         print(f"Liq: {reply}\n")
                         speak(reply)
@@ -331,7 +403,14 @@ def main():
                     if user_input.lower() in ["exit", "quit", "bye"]:
                         print("Goodbye.")
                         return
+                    automation_result = handle_automation_command(user_input)
 
+                    if automation_result is not None:
+                        success, message = automation_result
+                        print(f"\nLiq: {message}\n")
+                        speak(message)
+                        continue
+                    
                     if process_memory_command(user_input):
                         continue
 
@@ -427,7 +506,16 @@ def main():
                     try:
                         print("Liq is thinking...\n")
 
-                        reply = get_reply(messages, user_input)
+                        if is_coding_request(user_input):
+                            reply = get_coding_reply(
+                                coding_messages,
+                                user_input
+                            )
+                        else:
+                            reply = get_reply(
+                                messages,
+                                user_input
+                            )
 
                         print(f"Liq: {reply}\n")
                         speak(reply)
