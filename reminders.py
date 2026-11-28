@@ -5,6 +5,8 @@ import re
 import threading
 import time
 import random
+import os
+import tempfile
 
 REMINDERS_FILE = Path.home() / ".liq_reminders.json"
 
@@ -29,6 +31,41 @@ def _load_reminders():
         return []
 
 def _save_reminders(reminders):
+    """Save reminders atomically to prevent partial or corrupted writes."""
+    temporary_path = None
+
+    try:
+        REMINDERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+        file_descriptor, temporary_name = tempfile.mkstemp(
+            prefix=".liq_reminders_",
+            suffix=".tmp",
+            dir=str(REMINDERS_FILE.parent),
+        )
+
+        temporary_path = Path(temporary_name)
+
+        with os.fdopen(file_descriptor, "w", encoding="utf-8") as file:
+            json.dump(reminders, file, indent=2, ensure_ascii=False)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+
+        os.chmod(temporary_path, 0o600)
+        os.replace(temporary_path, REMINDERS_FILE)
+
+        return True
+
+    except (OSError, TypeError, ValueError) as error:
+        print(f"[Reminder] Could not save reminders: {error}")
+        return False
+
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            try:
+                temporary_path.unlink()
+            except OSError:
+                pass
     REMINDERS_FILE.write_text(json.dumps(reminders, indent=2), encoding="utf-8")
 
 def _next_id(reminders):
@@ -149,8 +186,11 @@ def add_reminder(text: str, due_at: datetime):
         "done": False,
     }
     reminders.append(item)
-    _save_reminders(reminders)
-    return True, f"Reminder saved for {_fmt(due_at)}."
+
+    if _save_reminders(reminders):
+        return True, f"Reminder saved for {_fmt(due_at)}."
+
+    return False, "I couldn't save your reminder. Please try again."
 
 def _format_reminder_line(item, index):
     try:
