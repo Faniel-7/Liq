@@ -603,10 +603,14 @@ def stop_voice_recording():
         return True, "Voice recording saved."
 
     ok, saved_path, note = _finalize_voice_file(temp_path, final_path)
-    
-    remember_voice_recording(saved_path)
-    if not ok:
-        return False, note
+
+    if not ok or saved_path is None:
+        return False, note or "I couldn't finalize the voice recording."
+
+    try:
+        remember_voice_recording(saved_path)
+    except Exception:
+        pass
 
     if note:
         return True, f"Done! I saved your recording as {saved_path.stem}. {note}"
@@ -748,6 +752,7 @@ def _shutdown():
 
 def handle_device_command(user_input: str):
     text = user_input.strip().lower()
+    
 
     if any(word in text for word in ["battery", "battery status", "check battery"]):
         return _friendly_battery_message()
