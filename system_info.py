@@ -15,14 +15,13 @@ def get_hostname():
 
 
 def get_cpu_info():
-    cpu = platform.processor()
-    if cpu:
-        return cpu
-    return "Unknown CPU"
+    cpu = platform.processor() or platform.machine()
+    return cpu if cpu else "Unknown CPU"
 
 
 def get_ram_info():
     mem = psutil.virtual_memory()
+
     total = mem.total / (1024 ** 3)
     available = mem.available / (1024 ** 3)
 
@@ -34,6 +33,7 @@ def get_ram_info():
 
 def get_disk_info():
     disk = shutil.disk_usage("/")
+
     return {
         "total": round(disk.total / (1024 ** 3), 2),
         "used": round(disk.used / (1024 ** 3), 2),
@@ -52,40 +52,59 @@ def get_date_info():
 
 
 def handle_system_question(question: str):
-    q = question.lower()
+    q = question.lower().strip()
 
-    if "operating system" in q or "what os" in q or "which os" in q:
-        return f"You are running {get_os_info()}."
+    try:
+        if any(keyword in q for keyword in [
+            "operating system", "what os", "which os"
+        ]):
+            return f"You are running {get_os_info()}."
 
-    if "hostname" in q or "computer name" in q:
-        return f"Your computer name is {get_hostname()}."
+        if any(keyword in q for keyword in [
+            "hostname", "computer name"
+        ]):
+            return f"Your computer name is {get_hostname()}."
 
-    if "cpu" in q or "processor" in q:
-        return f"Your processor is {get_cpu_info()}."
+        if any(keyword in q for keyword in [
+            "cpu", "processor"
+        ]):
+            return f"Your processor is {get_cpu_info()}."
 
-    if "ram" in q or "memory" in q:
-        ram = get_ram_info()
-        return (
-            f"You have {ram['total']} GB of RAM. "
-            f"{ram['available']} GB is currently available."
-        )
+        if any(keyword in q for keyword in [
+            "ram", "memory"
+        ]):
+            ram = get_ram_info()
+            return (
+                f"You have {ram['total']} GB of RAM. "
+                f"{ram['available']} GB is currently available."
+            )
 
-    if "disk" in q or "storage" in q or "space" in q:
-        disk = get_disk_info()
-        return (
-            f"Disk space:\n"
-            f"Total: {disk['total']} GB\n"
-            f"Used: {disk['used']} GB\n"
-            f"Free: {disk['free']} GB"
-        )
+        if any(keyword in q for keyword in [
+            "disk", "storage", "space"
+        ]):
+            disk = get_disk_info()
+            return (
+                f"Disk space:\n"
+                f"Total: {disk['total']} GB\n"
+                f"Used: {disk['used']} GB\n"
+                f"Free: {disk['free']} GB"
+            )
 
-    if "time" in q:
-        return f"The current time is {get_time_info()}."
+        if "time" in q:
+            return f"The current time is {get_time_info()}."
 
-    if "date" in q or "today" in q or "day is it" in q:
-        return f"Today is {get_date_info()}."
+        if any(keyword in q for keyword in [
+            "date", "today", "day is it"
+        ]):
+            return f"Today is {get_date_info()}."
 
-    if "weather" in q:
-        return "Weather support is not connected yet. We can add that later with a web source."
+        if "weather" in q:
+            return (
+                "Weather support is not connected yet. "
+                "We can add that later with a web source."
+            )
+
+    except Exception as e:
+        return f"I couldn't retrieve that system information: {e}"
 
     return None
