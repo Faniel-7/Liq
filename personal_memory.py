@@ -138,6 +138,77 @@ def list_memories() -> list[dict]:
 
 
 def search_memories(query: str) -> list[dict]:
+    """Search saved memories using phrase matching and relevance scoring."""
+    query = query.strip().casefold()
+
+    if not query:
+        return []
+
+    memories = _load_memories()
+
+    # Prioritize meaningful terms over common conversational words
+    stop_words = {
+        "i", "me", "my", "you", "your", "the", "a", "an",
+        "is", "are", "was", "were", "be", "been", "being",
+        "do", "does", "did", "have", "has", "had",
+        "what", "when", "where", "who", "why", "how",
+        "about", "tell", "show", "find", "remember",
+        "please", "can", "could", "would", "should",
+        "and", "or", "but", "to", "of", "in", "on",
+        "for", "with", "at", "from", "this", "that"
+    }
+
+    query_words = {
+        word for word in re.findall(r"\b\w+\b", query)
+        if word not in stop_words and len(word) > 1
+    }
+
+    scored_results = []
+
+    for memory in memories:
+        key = memory["key"].casefold()
+        value = memory["value"].casefold()
+        searchable_text = f"{key} {value}"
+
+        score = 0
+
+        # Strongest match: full query found in key or value
+        if query in key:
+            score += 10
+
+        if query in value:
+            score += 6
+
+        # Score matching individual terms
+        key_words = set(re.findall(r"\b\w+\b", key))
+        value_words = set(re.findall(r"\b\w+\b", value))
+
+        for word in query_words:
+            if word in key_words:
+                score += 4
+            elif any(word in key_word for key_word in key_words):
+                score += 2
+            elif word in value_words:
+                score += 2
+            elif any(word in value_word for value_word in value_words):
+                score += 1
+
+        # Include a small bonus for matching multiple query terms
+        matched_words = sum(
+            1 for word in query_words if word in searchable_text
+        )
+
+        if matched_words > 1:
+            score += matched_words
+
+        if score > 0:
+            scored_results.append((score, memory))
+
+    # Highest relevance first
+    scored_results.sort(key=lambda item: item[0], reverse=True)
+
+    return [memory for _, memory in scored_results[:5]]
+    
     """Search memory names and values using case-insensitive text matching."""
     query = query.strip().casefold()
 
