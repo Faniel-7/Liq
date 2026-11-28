@@ -17,6 +17,7 @@ from calendar_manager import handle_calendar_command, start_event_watcher
 from device_control import handle_device_command
 from hotkeys import start_hotkeys
 from personal_memory import handle_memory_command
+from context_awareness import handle_context_command
 
 
 
@@ -355,6 +356,13 @@ def main():
                     try:
                         print("\nLiq is thinking...\n")
 
+                        # Context Awareness
+                        context_result = handle_context_command(user_input)
+
+                        if context_result is not None:
+                            print(f"\nLiq: {context_result}\n")
+                            speak(context_result)
+                            continue
                         if is_coding_request(user_input):
                             reply = get_coding_reply(
                                 coding_messages,
@@ -399,6 +407,14 @@ def main():
                         continue
 
                     print(f"\nYou: {user_input}\n")
+
+                    # Context Awareness
+                    context_result = handle_context_command(user_input)
+
+                    if context_result is not None:
+                        print(f"\nLiq: {context_result}\n")
+                        speak(context_result)
+                        continue
 
                     if user_input.lower() in ["exit", "quit", "bye"]:
                         print("Goodbye.")
