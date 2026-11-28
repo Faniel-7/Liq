@@ -204,6 +204,66 @@ def get_reply(messages, user_input):
         for message in messages
     ]
 
+    # Retrieve relevant personal memories
+    try:
+        memories = search_memories(user_input)
+
+        if memories:
+            memory_context = format_memories(memories)
+
+            request_messages[0]["content"] += (
+                "\n\nRELEVANT SAVED PERSONAL MEMORIES\n"
+                "==================================\n"
+                "Use the following saved information only when "
+                "relevant to the current conversation. Do not "
+                "assume anything beyond what it says.\n\n"
+                f"{memory_context}"
+            )
+
+    except Exception as e:
+        print(f"Memory retrieval warning: {e}")
+
+    # Get AI response
+    try:
+        response = ollama.chat(
+            model=MODEL,
+            messages=request_messages
+        )
+
+        assistant_reply = response.get("message", {}).get("content", "")
+
+        if not assistant_reply or not assistant_reply.strip():
+            messages.pop()
+
+            return "I couldn't generate a response just now. Please try again."
+
+        messages.append({
+            "role": "assistant",
+            "content": assistant_reply
+        })
+
+        return assistant_reply
+
+    except Exception as e:
+        # Remove the failed user message from conversation history
+        messages.pop()
+
+        print(f"Chat error: {e}")
+
+        return (
+            "I'm having trouble connecting to my local AI model "
+            "right now. Please try again in a moment."
+        )
+    messages.append({
+        "role": "user",
+        "content": user_input
+    })
+
+    request_messages = [
+        dict(message)
+        for message in messages
+    ]
+
     try:
         memories = search_memories(user_input)
 
