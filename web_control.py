@@ -160,8 +160,17 @@ def _search_site(site_key: str, query: str):
     return False, f"I couldn't search {site['label']}."
 
 def parse_web_command(user_input: str):
-    text = _normalize(user_input)
+    # Preserve URL case when opening direct links
+    raw_text = user_input.strip()
+    url_match = re.match(
+        r"^(?:open|visit|go to)\s+(https?://\S+)$",
+        raw_text,
+        re.IGNORECASE
+    )
+    if url_match:
+        return {"action": "open_url", "url": url_match.group(1)}
 
+    text = _normalize(user_input)
     m = re.match(r"^(?:search|find)\s+(.+?)\s+for\s+(.+)$", text)
     if m:
         site_phrase = m.group(1).strip()
