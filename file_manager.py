@@ -644,6 +644,33 @@ def _create_project(project_type: str, project_name: str, location: str | None =
     if template is None:
         return False, "I don't know that project type yet."
 
+    if project_root.exists():
+        return False, f"A project or folder named '{project_root.name}' already exists."
+
+    try:
+        project_root.mkdir(parents=True, exist_ok=False)
+
+        for rel_path, content in template.items():
+            file_path = project_root / rel_path
+            _write_template_file(file_path, content)
+
+        remember_project(project_root)
+        return True, f"Created {kind} project {project_root.name}."
+
+    except Exception as e:
+        # Remove incomplete project if creation fails
+        if project_root.exists():
+            shutil.rmtree(project_root, ignore_errors=True)
+
+        return False, f"I couldn't create the project: {e}"
+    kind = _normalize(project_type)
+    base = resolve_location(location, default=_base_folder()) if location else _base_folder()
+    project_root = base / _clean_text(project_name)
+    template = PROJECT_TEMPLATES.get(kind)
+
+    if template is None:
+        return False, "I don't know that project type yet."
+
     try:
         for rel_path, content in template.items():
             file_path = project_root / rel_path
@@ -699,11 +726,30 @@ def _move_or_copy(action: str, source_text: str, destination_text: str):
         if destination.exists() and destination.is_dir():
             final_path = destination / source.name
         else:
-            if not destination.exists() and destination.suffix == "" and not any(sep in destination_text for sep in ["/", "\\"]):
+            if (
+                not destination.exists()
+                and destination.suffix == ""
+                and not any(sep in destination_text for sep in ["/", "\\"])
+            ):
                 destination.mkdir(parents=True, exist_ok=True)
                 final_path = destination / source.name
             else:
                 final_path = destination
+
+        # Prevent copying/moving a directory into itself or its descendants
+        if source.is_dir():
+            source_resolved = source.resolve()
+            destination_resolved = final_path.resolve()
+
+            if (
+                destination_resolved == source_resolved
+                or source_resolved in destination_resolved.parents
+            ):
+                return False, "I can't move or copy a folder into itself or its subfolders."
+
+        # Avoid accidental replacement of existing destinations
+        if final_path.exists():
+            return False, f"'{final_path.name}' already exists at the destination."
 
         if action == "move":
             final_path.parent.mkdir(parents=True, exist_ok=True)
