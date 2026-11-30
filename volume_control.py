@@ -145,6 +145,24 @@ def _windows_volume(action, level):
         return False, f"Could not change volume: {e}"
 
 def run_volume(action, level=None):
+    try:
+        if CURRENT_OS == "linux":
+            return _linux_volume(action, level)
+
+        if CURRENT_OS == "darwin":
+            return _macos_volume(action, level)
+
+        if CURRENT_OS == "windows":
+            return _windows_volume(action, level)
+
+        return False, "Unsupported operating system."
+
+    except subprocess.CalledProcessError:
+        return False, "The system volume command failed."
+
+    except Exception as e:
+        return False, f"Volume control error: {e}"
+    
     if CURRENT_OS == "linux":
         return _linux_volume(action, level)
 
