@@ -51,12 +51,72 @@ def _clean_text(text: str) -> str:
 def _load_events():
     if not EVENTS_FILE.exists():
         return []
+
+    try:
+        data = json.loads(EVENTS_FILE.read_text(encoding="utf-8"))
+
+        if isinstance(data, list):
+            return [
+                item for item in data
+                if isinstance(item, dict) and "title" in item and "due_at" in item
+            ]
+
+        return []
+
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def _save_events(events):
+    temp_file = EVENTS_FILE.with_suffix(".tmp")
+
+    try:
+        temp_file.write_text(
+            json.dumps(events, indent=2, ensure_ascii=False),
+            encoding="utf-8"
+        )
+        temp_file.replace(EVENTS_FILE)
+    finally:
+        if temp_file.exists():
+            temp_file.unlink()
+
+    if not EVENTS_FILE.exists():
+        return []
     try:
         return json.loads(EVENTS_FILE.read_text(encoding="utf-8"))
     except Exception:
         return []
 
-def _save_events(events):
+def start_event_watcher(on_event, interval=15):
+    global _watcher_started
+
+    if _watcher_started:
+        return
+
+    _watcher_started = True
+
+    def loop():
+        while True:
+            try:
+                due_items = check_due_events()
+
+                for item in due_items:
+                    try:
+                        on_event(item)
+                    except Exception:
+                        pass
+
+            except Exception:
+                pass
+
+            time.sleep(max(1, interval))
+
+    thread = threading.Thread(
+        target=loop,
+        daemon=True,
+        name="Liq-EventWatcher"
+    )
+    thread.start()
     EVENTS_FILE.write_text(json.dumps(events, indent=2), encoding="utf-8")
 
 def _next_id(events):
