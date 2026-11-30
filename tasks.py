@@ -1,7 +1,8 @@
 from pathlib import Path
 from datetime import datetime, timedelta
-import json
 import re
+
+from storage_utils import read_json, atomic_write_json
 
 try:
     from context_manager import remember_task, get_last_task
@@ -30,43 +31,25 @@ def _clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip()).strip(" .!?")
 
 def _load_tasks():
-    if not TASKS_FILE.exists():
+    data = read_json(TASKS_FILE, default=[])
+    if not isinstance(data, list):
         return []
+    return [
+        item for item in data
+        if isinstance(item, dict) and isinstance(item.get("text"), str)
+    ]
 
-    try:
-        data = json.loads(TASKS_FILE.read_text(encoding="utf-8"))
-        if isinstance(data, list):
-            return [
-                item for item in data
-                if isinstance(item, dict) and "text" in item
-            ]
-        return []
-    except (json.JSONDecodeError, OSError):
-        return []
 
 def _save_tasks(tasks):
-    temp_file = TASKS_FILE.with_suffix(".tmp")
-    try:
-        temp_file.write_text(
-            json.dumps(tasks, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        temp_file.replace(TASKS_FILE)
-    finally:
-        if temp_file.exists():
-            temp_file.unlink()
-    TASKS_FILE.write_text(json.dumps(tasks, indent=2), encoding="utf-8")
+    return atomic_write_json(TASKS_FILE, tasks)
 
 def _next_id(tasks):
     valid_ids = [
         item.get("id", 0)
         for item in tasks
-        if isinstance(item.get("id", 0), int)
+        if isinstance(item.get("id", 0), int) and not isinstance(item.get("id", 0), bool)
     ]
     return max(valid_ids, default=0) + 1
-    if not tasks:
-        return 1
-    return max(item.get("id", 0) for item in tasks) + 1
 
 def _fmt(dt: datetime) -> str:
     return dt.strftime("%A, %B %d, %Y at %I:%M %p").replace(" 0", " ")
@@ -188,8 +171,10 @@ def add_task(text: str, due_at: datetime | None = None, priority: str = "medium"
 
     if not text:
         return False, "Task text cannot be empty."
+    if due_at is not None and not isinstance(due_at, datetime):
+        return False, "Invalid task due date or time."
 
-    priority = priority.lower().strip()
+    priority = str(priority).lower().strip()
     if priority not in ("high", "medium", "low"):
         priority = "medium"
 
@@ -207,10 +192,8 @@ def add_task(text: str, due_at: datetime | None = None, priority: str = "medium"
 
     tasks.append(item)
 
-    try:
-        _save_tasks(tasks)
-    except OSError as e:
-        return False, f"I couldn't save the task: {e}"
+    if not _save_tasks(tasks):
+        return False, "I couldn't save the task. Please try again."
 
     try:
         remember_task(text)
@@ -269,7 +252,8 @@ def clear_completed_tasks():
     tasks = _load_tasks()
     kept = [item for item in tasks if not item.get("done")]
     removed = len(tasks) - len(kept)
-    _save_tasks(kept)
+    if not _save_tasks(kept):
+        return False, "I couldn't update your tasks. Please try again."
 
     if removed == 0:
         return True, "You have no completed tasks to clear."
@@ -278,7 +262,8 @@ def clear_completed_tasks():
 def clear_all_tasks():
     tasks = _load_tasks()
     removed = len(tasks)
-    _save_tasks([])
+    if not _save_tasks([]):
+        return False, "I couldn't clear your tasks. Please try again."
 
     if removed == 0:
         return True, "You have no tasks to clear."
@@ -292,8 +277,9 @@ def delete_task(index: int):
         return False, "That task number does not exist."
 
     target = active[index - 1]
-    tasks = [item for item in tasks if item.get("id") != target.get("id")]
-    _save_tasks(tasks)
+    tasks = [item for item in tasks if item is not target]
+    if not _save_tasks(tasks):
+        return False, "I couldn't delete that task. Please try again."
     return True, f"Deleted task {index}: {target['text']}"
 
 def complete_task(index: int):
@@ -305,12 +291,13 @@ def complete_task(index: int):
 
     target = active[index - 1]
     for item in tasks:
-        if item.get("id") == target.get("id"):
+        if item is target:
             item["done"] = True
             item["completed_at"] = datetime.now().isoformat()
             break
 
-    _save_tasks(tasks)
+    if not _save_tasks(tasks):
+        return False, "I couldn't update that task. Please try again."
     return True, f"Marked task {index} as done."
 
 def undo_task(index: int):
@@ -322,12 +309,13 @@ def undo_task(index: int):
 
     target = completed[index - 1]
     for item in tasks:
-        if item.get("id") == target.get("id"):
+        if item is target:
             item["done"] = False
             item["completed_at"] = None
             break
 
-    _save_tasks(tasks)
+    if not _save_tasks(tasks):
+        return False, "I couldn't restore that task. Please try again."
     return True, f"Moved task {index} back to active tasks."
 
 def add_task_from_text(user_input: str):
@@ -372,7 +360,8 @@ def handle_task_command(user_input: str):
             if item.get("text") == last_task and not item.get("done"):
                 item["done"] = True
                 item["completed_at"] = datetime.now().isoformat()
-                _save_tasks(tasks)
+                if not _save_tasks(tasks):
+                    return False, "I couldn't update your last task. Please try again."
                 return True, f"Marked your last task as done: {last_task}"
         return False, "I couldn't mark the last task as done."
 
