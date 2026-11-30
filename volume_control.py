@@ -5,6 +5,28 @@ import subprocess
 
 CURRENT_OS = platform.system().lower()
 
+
+def _linux_step_volume(tool, direction):
+    """Adjust Linux volume in bounded 5% steps, avoiding accidental amplification."""
+    if tool == "pactl":
+        query = ["pactl", "get-sink-volume", "@DEFAULT_SINK@"]
+        set_prefix = ["pactl", "set-sink-volume", "@DEFAULT_SINK@"]
+    else:
+        query = ["amixer", "-D", "pulse", "sget", "Master"]
+        set_prefix = ["amixer", "-D", "pulse", "sset", "Master"]
+
+    result = subprocess.run(query, check=True, capture_output=True, text=True, timeout=5)
+    match = re.search(r"(\d+(?:\.\d+)?)%", result.stdout)
+    if not match:
+        raise RuntimeError("Could not read the current volume level.")
+    current = float(match.group(1))
+    target = max(0, min(100, current + (5 if direction == "up" else -5)))
+    if tool == "pactl":
+        command = set_prefix + [f"{target:.0f}%"]
+    else:
+        command = set_prefix + [f"{target:.0f}%"]
+    subprocess.run(command, check=True, timeout=5)
+
 def parse_volume_command(user_input: str):
     text = re.sub(r"\s+", " ", user_input.lower().strip())
 
@@ -31,15 +53,13 @@ def parse_volume_command(user_input: str):
 def _linux_volume(action, level):
     if shutil.which("pactl"):
         if action == "mute":
-            subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1"], check=True)
+            subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1"], check=True, timeout=5)
         elif action == "unmute":
-            subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"], check=True)
-        elif action == "up":
-            subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "+5%"], check=True)
-        elif action == "down":
-            subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "-5%"], check=True)
+            subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"], check=True, timeout=5)
+        elif action in {"up", "down"}:
+            _linux_step_volume("pactl", action)
         elif action == "set":
-            subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{level}%"], check=True)
+            subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{level}%"], check=True, timeout=5)
         else:
             return False, "Unknown volume action."
 
@@ -53,15 +73,13 @@ def _linux_volume(action, level):
 
     if shutil.which("amixer"):
         if action == "mute":
-            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", "mute"], check=True)
+            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", "mute"], check=True, timeout=5)
         elif action == "unmute":
-            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", "unmute"], check=True)
-        elif action == "up":
-            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", "5%+"], check=True)
-        elif action == "down":
-            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", "5%-"], check=True)
+            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", "unmute"], check=True, timeout=5)
+        elif action in {"up", "down"}:
+            _linux_step_volume("amixer", action)
         elif action == "set":
-            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", f"{level}%"], check=True)
+            subprocess.run(["amixer", "-D", "pulse", "sset", "Master", f"{level}%"], check=True, timeout=5)
         else:
             return False, "Unknown volume action."
 
@@ -81,9 +99,19 @@ def _macos_volume(action, level):
     elif action == "unmute":
         script = "set volume without output muted"
     elif action == "up":
-        script = 'set volume output volume ((output volume of (get volume settings)) + 10)'
+        script = """set currentVolume to output volume of (get volume settings)
+if currentVolume > 90 then
+    set volume output volume 100
+else
+    set volume output volume (currentVolume + 10)
+end if"""
     elif action == "down":
-        script = 'set volume output volume ((output volume of (get volume settings)) - 10)'
+        script = """set currentVolume to output volume of (get volume settings)
+if currentVolume < 10 then
+    set volume output volume 0
+else
+    set volume output volume (currentVolume - 10)
+end if"""
     elif action == "set":
         script = f"set volume output volume {level}"
     else:
@@ -94,7 +122,8 @@ def _macos_volume(action, level):
             ["osascript", "-e", script],
             check=True,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL
+            stderr=subprocess.DEVNULL,
+            timeout=5
         )
         return True, {
             "mute": "Muted.",
@@ -145,6 +174,11 @@ def _windows_volume(action, level):
         return False, f"Could not change volume: {e}"
 
 def run_volume(action, level=None):
+    if action not in {"mute", "unmute", "up", "down", "set"}:
+        return False, "Unknown volume action."
+    if action == "set" and (not isinstance(level, int) or isinstance(level, bool) or not 0 <= level <= 100):
+        return False, "Volume must be a whole number between 0 and 100."
+
     try:
         if CURRENT_OS == "linux":
             return _linux_volume(action, level)
@@ -162,17 +196,6 @@ def run_volume(action, level=None):
 
     except Exception as e:
         return False, f"Volume control error: {e}"
-    
-    if CURRENT_OS == "linux":
-        return _linux_volume(action, level)
-
-    if CURRENT_OS == "darwin":
-        return _macos_volume(action, level)
-
-    if CURRENT_OS == "windows":
-        return _windows_volume(action, level)
-
-    return False, "Unsupported operating system."
 
 def handle_volume_command(user_input: str):
     action, level = parse_volume_command(user_input)
