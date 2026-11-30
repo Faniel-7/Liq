@@ -32,15 +32,38 @@ def _clean_text(text: str) -> str:
 def _load_tasks():
     if not TASKS_FILE.exists():
         return []
+
     try:
-        return json.loads(TASKS_FILE.read_text(encoding="utf-8"))
-    except Exception:
+        data = json.loads(TASKS_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return [
+                item for item in data
+                if isinstance(item, dict) and "text" in item
+            ]
+        return []
+    except (json.JSONDecodeError, OSError):
         return []
 
 def _save_tasks(tasks):
+    temp_file = TASKS_FILE.with_suffix(".tmp")
+    try:
+        temp_file.write_text(
+            json.dumps(tasks, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        temp_file.replace(TASKS_FILE)
+    finally:
+        if temp_file.exists():
+            temp_file.unlink()
     TASKS_FILE.write_text(json.dumps(tasks, indent=2), encoding="utf-8")
 
 def _next_id(tasks):
+    valid_ids = [
+        item.get("id", 0)
+        for item in tasks
+        if isinstance(item.get("id", 0), int)
+    ]
+    return max(valid_ids, default=0) + 1
     if not tasks:
         return 1
     return max(item.get("id", 0) for item in tasks) + 1
@@ -161,25 +184,44 @@ def _task_message(text: str) -> str:
     return f"Task noted: {t}."
 
 def add_task(text: str, due_at: datetime | None = None, priority: str = "medium"):
+    text = _clean_text(text)
+
+    if not text:
+        return False, "Task text cannot be empty."
+
+    priority = priority.lower().strip()
+    if priority not in ("high", "medium", "low"):
+        priority = "medium"
+
     tasks = _load_tasks()
+
     item = {
         "id": _next_id(tasks),
-        "text": _clean_text(text),
+        "text": text,
         "created_at": datetime.now().isoformat(),
         "done": False,
         "completed_at": None,
         "priority": priority,
         "due_at": due_at.isoformat() if due_at else None,
     }
-    tasks.append(item)
-    _save_tasks(tasks)
 
-    remember_task(item["text"])
+    tasks.append(item)
+
+    try:
+        _save_tasks(tasks)
+    except OSError as e:
+        return False, f"I couldn't save the task: {e}"
+
+    try:
+        remember_task(text)
+    except Exception:
+        pass
 
     if due_at:
         return True, f"Task added for {_fmt(due_at)}."
-    return True, "Task added."
 
+
+    return True, "Task added."
 def _active_tasks(tasks):
     return [item for item in tasks if not item.get("done")]
 
