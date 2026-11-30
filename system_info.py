@@ -1,6 +1,7 @@
 import platform
 import socket
 import shutil
+import re
 from datetime import datetime
 
 import psutil
@@ -52,36 +53,36 @@ def get_date_info():
 
 
 def handle_system_question(question: str):
-    q = question.lower().strip()
+    q = re.sub(r"\s+", " ", question.lower().strip())
+    q = re.sub(r"[?.!]+$", "", q).strip()
 
     try:
-        if any(keyword in q for keyword in [
-            "operating system", "what os", "which os"
-        ]):
+        if re.search(r"\b(?:operating system|what os|which os|os info)\b", q):
             return f"You are running {get_os_info()}."
 
-        if any(keyword in q for keyword in [
-            "hostname", "computer name"
-        ]):
+        if re.search(r"\b(?:hostname|computer name)\b", q):
             return f"Your computer name is {get_hostname()}."
 
-        if any(keyword in q for keyword in [
-            "cpu", "processor"
-        ]):
+        if q in {"cpu", "processor"} or re.search(
+            r"\b(?:cpu info|processor info|cpu details|processor details|what cpu|which cpu|what processor|which processor|what is my cpu|what's my cpu|what is my processor|what's my processor|my cpu|my processor)\b",
+            q,
+        ):
             return f"Your processor is {get_cpu_info()}."
 
-        if any(keyword in q for keyword in [
-            "ram", "memory"
-        ]):
+        if q in {"ram", "memory"} or re.search(
+            r"\b(?:ram info|ram usage|memory usage|memory info|how much ram|how much memory|my ram|system memory)\b",
+            q,
+        ):
             ram = get_ram_info()
             return (
                 f"You have {ram['total']} GB of RAM. "
                 f"{ram['available']} GB is currently available."
             )
 
-        if any(keyword in q for keyword in [
-            "disk", "storage", "space"
-        ]):
+        if q in {"disk", "storage", "space"} or re.search(
+            r"\b(?:disk info|disk space|storage info|storage space|free disk|free storage|available disk|how much storage|how much disk space)\b",
+            q,
+        ):
             disk = get_disk_info()
             return (
                 f"Disk space:\n"
@@ -90,15 +91,17 @@ def handle_system_question(question: str):
                 f"Free: {disk['free']} GB"
             )
 
-        if "time" in q:
+        if q in {
+            "time", "what time", "what time is it", "what time is it now",
+            "time now", "current time", "what is the time", "what's the time",
+            "what is the time now", "what's the time now", "tell me the time",
+        }:
             return f"The current time is {get_time_info()}."
 
-        if any(keyword in q for keyword in [
-            "date", "today", "day is it"
-        ]):
+        if q in {"date", "today", "today's date", "what day is it", "what is today's date", "what's today's date", "current date"}:
             return f"Today is {get_date_info()}."
 
-        if "weather" in q:
+        if re.search(r"\bweather\b", q):
             return (
                 "Weather support is not connected yet. "
                 "We can add that later with a web source."
