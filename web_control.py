@@ -1,6 +1,6 @@
 import re
 import webbrowser
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 SITE_DATA = {
     "google": {
@@ -131,8 +131,13 @@ def _match_site(text: str):
     return None
 
 def _open_url(url: str):
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return False, "I can only open valid HTTP or HTTPS links."
     try:
-        webbrowser.open(url, new=2)
+        opened = webbrowser.open(url, new=2)
+        if not opened:
+            return False, "Your browser didn't confirm that the page opened."
         return True, "Opened successfully."
     except Exception as e:
         return False, f"I couldn't open it: {e}"
@@ -208,7 +213,13 @@ def handle_web_command(user_input: str):
         return None
 
     action = parsed["action"]
-    site = parsed["site"]
+
+    if action == "open_url":
+        return _open_url(parsed["url"])
+
+    site = parsed.get("site")
+    if not site:
+        return False, "I couldn't identify that website."
 
     if action == "open":
         return _open_site(site)
